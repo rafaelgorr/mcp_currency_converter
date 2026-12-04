@@ -15,7 +15,15 @@ use rmcp::{
     tool, tool_handler, tool_router,
 };
 
-use crate::{client::fastforex::FastForexClient, helpers::response::dual_channel_result};
+use crate::{
+    client::fastforex::{
+        FastForexClient,
+        response::{
+            FastForexCurrenciesResponse, FastForexFetchMultiResponse, FastForexFetchOneResponse,
+        },
+    },
+    helpers::response::dual_channel_result,
+};
 
 #[derive(Clone)]
 pub struct CurrencyConverter {
@@ -37,7 +45,7 @@ impl CurrencyConverter {
         output_schema = schema_for_output::<MCPCurrenciesResponse>()
     )]
     async fn get_currencies(&self) -> Result<CallToolResult, ErrorData> {
-        let data = match self.client.get_currencies().await {
+        let data: FastForexCurrenciesResponse = match self.client.get_currencies().await {
             Ok(data) => data,
             Err(error) => {
                 return Ok(CallToolResult::error(vec![ContentBlock::text(format!(
@@ -47,15 +55,7 @@ impl CurrencyConverter {
             }
         };
 
-        let result = data.currencies.iter().fold(
-            String::from("Currencies:\n"),
-            |acc, (currency, description)| {
-                format!(
-                    "{acc}\tCurrency code from {} is \"{}\"\n",
-                    description, currency
-                )
-            },
-        );
+        let result = data.to_string();
 
         dual_channel_result(result, data)
     }
@@ -68,26 +68,20 @@ impl CurrencyConverter {
         &self,
         Parameters(MCPFetchOneRequest { from, to }): Parameters<MCPFetchOneRequest>,
     ) -> Result<CallToolResult, ErrorData> {
-        let data = match self.client.fetch_one(from.clone(), to.clone()).await {
-            Ok(data) => data,
-            Err(error) => {
-                return Ok(CallToolResult::error(vec![ContentBlock::text(format!(
-                    "{}",
-                    error.to_string()
-                ))]));
-            }
-        };
+        let data: FastForexFetchOneResponse =
+            match self.client.fetch_one(from.clone(), to.clone()).await {
+                Ok(data) => data,
+                Err(error) => {
+                    return Ok(CallToolResult::error(vec![ContentBlock::text(format!(
+                        "{}",
+                        error.to_string()
+                    ))]));
+                }
+            };
 
-        let result = data.result.get(&to);
+        let result = data.to_string();
 
-        let text = match result {
-            Some(conversion) => {
-                format!("Conversion {from} --> {to} is {conversion}.")
-            }
-            None => format!("Conversion not found"),
-        };
-
-        dual_channel_result(text, result)
+        dual_channel_result(result, data)
     }
 
     #[tool(
@@ -98,7 +92,7 @@ impl CurrencyConverter {
         &self,
         Parameters(MCPFetchMultiRequest { from, to }): Parameters<MCPFetchMultiRequest>,
     ) -> Result<CallToolResult, ErrorData> {
-        let data = match self.client.fetch_multi(from, to).await {
+        let data: FastForexFetchMultiResponse = match self.client.fetch_multi(from, to).await {
             Ok(data) => data,
             Err(error) => {
                 return Ok(CallToolResult::error(vec![ContentBlock::text(format!(
@@ -108,12 +102,7 @@ impl CurrencyConverter {
             }
         };
 
-        let result = data
-            .results
-            .iter()
-            .fold(String::from("Conversions:\n"), |acc, (currency, value)| {
-                format!("{acc}\t{} --> {}\n", currency, value)
-            });
+        let result = data.to_string();
 
         dual_channel_result(result, data)
     }

@@ -1,4 +1,4 @@
-mod response;
+pub mod response;
 
 use reqwest::Error;
 use response::{
@@ -62,7 +62,7 @@ impl FastForexClient {
             .map(|to| to.to_string())
             .collect::<Vec<String>>()
             .join(",");
-        // .fold(String::new(), |acc, to| format!("{},{}", acc, to));
+
         let url = format!("{}/fetch-multi?from={from}&to={}", &self.api_url, to_str);
         let response = self
             .client
